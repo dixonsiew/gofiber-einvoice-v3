@@ -1,0 +1,17 @@
+https://firatkomurcu.medium.com/swaggo-with-fiber-in-golang-4dec7ea74629
+
+https://medium.com/code-beyond/go-fiber-jwt-auth-eab51a7e2129
+
+https://www.example-code.com/golang/xades_malaysia_eInvoice.asp
+
+https://sdk.myinvois.hasil.gov.my/documents/invoice-v1-1/#supplier
+
+https://sdk.myinvois.hasil.gov.my/einvoicingapi/#get-document-details
+
+https://sdk.myinvois.hasil.gov.my/mathematical-mappings/
+
+https://accounts.google.com/AccountChooser/signinchooser?continue=https%3A%2F%2Fdocs.google.com%2Fspreadsheets%2Fd%2F1vvRuv8S63wpYp-suITpRN7RMFweOvN1dc-PWbMFoqUE%2Fedit%3Fusp%3Dsharing&faa=1&ddm=1&flowName=GlifWebSignIn&flowEntry=AccountChooser
+
+https://github.com/swaggo/swag
+
+https://wiki.autocountsoft.com/wiki/Accounting_2.2_-_e-Invoice:_NRIC/ARMY_mismatch_or_not_exist_in_HITS

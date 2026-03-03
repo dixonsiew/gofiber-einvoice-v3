@@ -1,0 +1,20 @@
+oid_section = OIDs
+
+[ req ]
+default_bits = 2048
+distinguished_name = req_distinguished_name
+x509_extensions = x509_extensions
+prompt = no
+
+[ OIDs ]
+
+[ req_distinguished_name ]
+C = MY
+stateOrProvinceName = Kuala Lumpur
+localityName = KL
+O = Nova MSC Bhd
+OU = Dev
+CN = Nova MSC Bhd
+emailAddress = wingfei.siew@nova-hub.com
+organizationIdentifier = C10924204010
+serialNumber = 200201024235

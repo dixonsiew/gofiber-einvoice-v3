@@ -1,0 +1,571 @@
+basePath: /einvoice
+definitions:
+  dbmodel.INTF_INT_EINVOICE_BUYER:
+    properties:
+      address_0:
+        type: string
+      address_1:
+        type: string
+      address_2:
+        type: string
+      address_CITY:
+        type: string
+      address_COUNTRY:
+        type: string
+      address_POSTAL:
+        type: string
+      address_STATE:
+        type: string
+      buyer_EMAIL:
+        type: string
+      buyer_NAME:
+        type: string
+      buyer_REG_ID:
+        type: string
+      buyer_REG_SCHEME_ID:
+        type: string
+      buyer_SST_REG_NO:
+        type: string
+      buyer_TIN:
+        type: string
+      buyer_TIN_SCHEME_ID:
+        type: string
+      contact_NO:
+        type: string
+      event_SEQ_NO:
+        type: string
+    type: object
+  dbmodel.INTF_INT_EINVOICE_EVENTS:
+    properties:
+      bill_REF_NO:
+        type: string
+      billing_DATE:
+        type: string
+      einvoice_CODE:
+        type: string
+      einvoice_DATE:
+        type: string
+      einvoice_ORG_CODE:
+        type: string
+      einvoice_ORG_CODE_ADD:
+        type: string
+      einvoice_ORG_REF_NO:
+        type: string
+      einvoice_TYPE_CODE:
+        type: string
+      event_SEQ_NO:
+        type: string
+      on_BEHALF_OF:
+        type: string
+      payment_MODE:
+        type: string
+      payment_TERMS:
+        type: string
+      pre_PAYMENT_AMT:
+        format: float64
+        type: number
+      pre_PAYMENT_DATE:
+        type: string
+      pre_PAYMENT_REF_NO:
+        type: string
+      rounding_AMT:
+        format: float64
+        type: number
+      supplier_BANK_ACC:
+        type: string
+      tax_EXEMPTION_AMT:
+        format: float64
+        type: number
+      tax_EXEMPTION_DETAILS:
+        type: string
+      total_EXCLUDING_TAX:
+        format: float64
+        type: number
+      total_INCLUDING_TAX:
+        format: float64
+        type: number
+      total_NET_AMT:
+        format: float64
+        type: number
+      total_PAYABLE_AMT:
+        format: float64
+        type: number
+      total_TAX_AMT:
+        format: float64
+        type: number
+      total_TAX_AMT_PER_TAX_TYPE:
+        format: float64
+        type: number
+      total_TAXABLE_AMT_PER_TAX_TYPE:
+        format: float64
+        type: number
+    type: object
+  dbmodel.INTF_INT_EINVOICE_LINE_ITEM:
+    properties:
+      charge_AMT:
+        format: float64
+        type: number
+      charge_RATE:
+        format: float64
+        type: number
+      classification_CODE:
+        type: string
+      discount_AMT:
+        format: float64
+        type: number
+      discount_RATE:
+        format: float64
+        type: number
+      einvoice_ORG_CODE:
+        type: string
+      einvoice_ORG_CODE_ADD:
+        type: string
+      einvoice_ORG_REF_NO:
+        type: string
+      event_SEQ_NO:
+        type: string
+      id:
+        type: string
+      irb_SUBMISSION_INV_CODE:
+        type: string
+      item_DESC:
+        type: string
+      measurement:
+        type: string
+      quantity:
+        format: float64
+        type: number
+      subtotal:
+        format: float64
+        type: number
+      tax_AMT:
+        format: float64
+        type: number
+      tax_EXEMPTION_DESC:
+        type: string
+      tax_EXMEMPTED_AMT:
+        format: float64
+        type: number
+      tax_RATE:
+        format: float64
+        type: number
+      tax_TYPE:
+        type: string
+      total_EXCLUDING_TAX:
+        format: float64
+        type: number
+      unit_PRICE:
+        format: float64
+        type: number
+    type: object
+  dbmodel.INTF_INT_EINVOICE_SETTING:
+    properties:
+      billing_FREQUENCY:
+        type: string
+      currency_CODE:
+        type: string
+      currency_EXCHANGE_RATE:
+        type: string
+      einvoice_VERSION:
+        type: string
+      tax_TYPE:
+        type: string
+    type: object
+  dbmodel.INTF_INT_EINVOICE_SUPPLIER:
+    properties:
+      address_0:
+        type: string
+      address_1:
+        type: string
+      address_2:
+        type: string
+      address_CITY:
+        type: string
+      address_COUNTRY:
+        type: string
+      address_POSTAL:
+        type: string
+      address_STATE:
+        type: string
+      contact_NO:
+        type: string
+      event_SEQ_NO:
+        type: string
+      supplier_BIZ_ACTY_DESC:
+        type: string
+      supplier_EMAIL:
+        type: string
+      supplier_MSIC_CODE:
+        type: string
+      supplier_NAME:
+        type: string
+      supplier_REG_ID:
+        type: string
+      supplier_REG_SCHEME_ID:
+        type: string
+      supplier_SST_REG_NO:
+        type: string
+      supplier_TIN:
+        type: string
+      supplier_TIN_SCHEME_ID:
+        type: string
+      supplier_TOURISM_TAX_REG_NO:
+        type: string
+    type: object
+  model.CancelDocDto:
+    properties:
+      reason:
+        minLength: 1
+        type: string
+    required:
+    - reason
+    type: object
+  model.EventRp:
+    properties:
+      Buyer:
+        $ref: '#/definitions/dbmodel.INTF_INT_EINVOICE_BUYER'
+      Event:
+        $ref: '#/definitions/dbmodel.INTF_INT_EINVOICE_EVENTS'
+      Items:
+        items:
+          $ref: '#/definitions/dbmodel.INTF_INT_EINVOICE_LINE_ITEM'
+        type: array
+      Setting:
+        $ref: '#/definitions/dbmodel.INTF_INT_EINVOICE_SETTING'
+      Supp:
+        $ref: '#/definitions/dbmodel.INTF_INT_EINVOICE_SUPPLIER'
+    type: object
+info:
+  contact: {}
+  description: This is a e-invoice server.
+  title: Swagger E-Invoice API
+  version: "1.0"
+paths:
+  /common/cron/start:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Common
+  /common/cron/stat:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Common
+  /common/cron/stop:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Common
+  /common/taxpayer/search/tin:
+    get:
+      parameters:
+      - default: NRIC
+        description: idType
+        in: query
+        name: idType
+        required: true
+        type: string
+      - description: idValue
+        in: query
+        name: idValue
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Common
+  /common/testcert:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Common
+  /documents/{uuid}/cancel:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Unique ID of existing document
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: CancelDocDto payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/model.CancelDocDto'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/{uuid}/details:
+    get:
+      parameters:
+      - description: Unique ID of the document to retrieve
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/{uuid}/raw:
+    get:
+      parameters:
+      - description: Unique ID of the document to retrieve
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/{uuid}/reject:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Unique ID of existing document
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: CancelDocDto payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/model.CancelDocDto'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/{uuid}/xml:
+    get:
+      parameters:
+      - description: Unique ID of the document to retrieve
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/documentsubmissions/{submissionUid}:
+    get:
+      parameters:
+      - description: Unique ID of the document submission to retrieve
+        in: path
+        name: submissionUid
+        required: true
+        type: string
+      - default: "1"
+        description: pageNo
+        in: query
+        name: pageNo
+        required: true
+        type: string
+      - default: "20"
+        description: pageSize
+        in: query
+        name: pageSize
+        required: true
+        type: string
+      - description: onbehalfof
+        in: query
+        name: onbehalfof
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /documents/recent:
+    get:
+      parameters:
+      - default: "1"
+        description: pageNo
+        in: query
+        name: pageNo
+        required: true
+        type: string
+      - default: "20"
+        description: pageSize
+        in: query
+        name: pageSize
+        required: true
+        type: string
+      - description: onbehalfof
+        in: query
+        name: onbehalfof
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Documents
+  /invoice/72hr:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/events:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/model.EventRp'
+      tags:
+      - Invoice
+  /invoice/pending:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/submit:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/submit/doc:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/submit/doc/qr/{uuid}:
+    get:
+      parameters:
+      - description: Document UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/submit/doc/qr/{uuid}/{longid}:
+    put:
+      parameters:
+      - description: Document UUID
+        in: path
+        name: uuid
+        required: true
+        type: string
+      - description: Document LongId
+        in: path
+        name: longid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /invoice/xml/{seqno}:
+    get:
+      parameters:
+      - description: Event Seq No of the event to retrieve
+        in: path
+        name: seqno
+        required: true
+        type: string
+      produces:
+      - text/xml
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Invoice
+  /login/{tin}/token:
+    get:
+      parameters:
+      - description: This should be either the Tax Identification Number (TIN) of
+          the taxpayer the intermediary
+        in: path
+        name: tin
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Login
+  /login/token:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+      tags:
+      - Login
+swagger: "2.0"

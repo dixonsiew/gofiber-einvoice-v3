@@ -1,0 +1,14 @@
+go env GOPATH
+go install
+
+===
+
+openssl req -new -x509 -key out.key -out cert.pem -subj "/C=US/ST=California/L=San Francisco/O=Acme Inc./OU=IT Department/CN=example.com/emailAddress=admin@example.com/organizationIdentifier=PSDUS-1234-12345678"
+
+openssl req -new -config openssl.cnf -keyout my_private.key -out my.csr
+
+openssl req -text -in my.csr -noout -verify
+
+openssl x509 -req -days 365 -in my.csr -signkey my_private.key -out my.crt
+
+openssl pkcs12 -export -out my.pfx -inkey my_private.key -in my.crt

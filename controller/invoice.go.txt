@@ -1,0 +1,876 @@
+package controller
+
+import (
+	"einvoice/config"
+	"einvoice/dbmodel"
+	"einvoice/model"
+	srv "einvoice/service"
+	"einvoice/utils"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/flosch/pongo2/v6"
+	"github.com/gofiber/fiber/v2"
+	"github.com/meirf/gopart"
+)
+
+// GetInvoiceXml
+//
+// @Tags Invoice
+// @Produce xml
+// @Param        seqno   path      string  true  "Event Seq No of the event to retrieve"
+// @Success 200
+// @Router /invoice/xml/{seqno} [get]
+func GetInvoiceXml(c *fiber.Ctx) error {
+	seqno := c.Params("seqno")
+	st, _ := srv.GetInvoiceSetting()
+	o, _ := srv.GetInvoiceEventBySeqNo(seqno)
+	var (
+		buyer dbmodel.INTF_INT_EINVOICE_BUYER
+		supp  dbmodel.INTF_INT_EINVOICE_SUPPLIER
+		items []dbmodel.INTF_INT_EINVOICE_LINE_ITEM
+	)
+
+	if o.EVENT_SEQ_NO != "" {
+		id := o.EVENT_SEQ_NO
+		buyer, _ = srv.GetInvoiceBuyer(id)
+		supp, _ = srv.GetInvoiceSupplier(id)
+		items, _ = srv.GetInvoiceLineItem(id)
+	} else {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	schemes := []string{"NRIC", "BRN", "ARMY"}
+
+	if slices.Contains(schemes, buyer.BUYER_REG_SCHEME_ID) {
+		tin := srv.GetTin(buyer.BUYER_REG_ID)
+		if tin == "" {
+			tin = utils.GetBuyerTin(buyer.BUYER_REG_ID, buyer.BUYER_REG_SCHEME_ID, c)
+			if tin != "" {
+				buyer.BUYER_TIN = tin
+				srv.InsertTin(tin, buyer.BUYER_REG_ID)
+			}
+		} else {
+			buyer.BUYER_TIN = tin
+		}
+	}
+
+	prepaid_payment_date := ""
+	prepaid_payment_time := ""
+	if o.PRE_PAYMENT_DATE != "" {
+		prepaid_payment_date = o.PRE_PAYMENT_DATE[:10]
+		prepaid_payment_time = o.PRE_PAYMENT_DATE[11:19]
+	}
+
+	xml := utils.GetXmlType(o.EINVOICE_TYPE_CODE, false)
+	tpl := pongo2.Must(pongo2.FromFile(xml))
+	ldoc := make([]string, 0)
+	// lx := make([]dbmodel.INTF_INT_EINVOICE_LINE_ITEM, 0)
+
+	// for _, v := range items {
+	//     if v.UNIT_PRICE > 0 {
+	//         lx = append(lx, v)
+	//     }
+	// }
+
+	// s, _ := tpl.Execute(pongo2.Context{
+	//     "issue_date":           o.EINVOICE_DATE[:10],
+	//     "issue_time":           o.EINVOICE_DATE[11:19],
+	//     "billing_date":         o.BILLING_DATE[:10],
+	//     "prepaid_payment_date": prepaid_payment_date,
+	//     "prepaid_payment_time": prepaid_payment_time,
+	//     "setting":              st,
+	//     "event":                o,
+	//     "buyer":                buyer,
+	//     "supp":                 supp,
+	//     "items":                lx,
+	// })
+	// ldoc = append(ldoc, utils.TrimXml(s))
+
+	n := 1
+	for idxRange := range gopart.Partition(len(items), 100) {
+		lx := items[idxRange.Low:idxRange.High]
+		s, _ := tpl.Execute(pongo2.Context{
+			"inv_code":             fmt.Sprintf("%s-%03d", o.EINVOICE_CODE, n),
+			"issue_date":           o.EINVOICE_DATE[:10],
+			"issue_time":           o.EINVOICE_DATE[11:19],
+			"billing_date":         o.BILLING_DATE[:10],
+			"prepaid_payment_date": prepaid_payment_date,
+			"prepaid_payment_time": prepaid_payment_time,
+			"setting":              st,
+			"event":                o,
+			"buyer":                buyer,
+			"supp":                 supp,
+			"items":                lx,
+		})
+		ldoc = append(ldoc, utils.TrimXml(s))
+		n = n + 1
+	}
+
+	c.Set(fiber.HeaderContentType, fiber.MIMETextXML)
+	return c.SendString(ldoc[0])
+}
+
+// GetInvoiceSignXml
+//
+// @Tags Invoice
+// @Produce xml
+// @Param        seqno   path      string  true  "Event Seq No of the event to retrieve"
+// @Success 200
+// @Router /invoice/sign/xml/{seqno} [get]
+func GetInvoiceSignXml(c *fiber.Ctx) error {
+	seqno := c.Params("seqno")
+	st, _ := srv.GetInvoiceSetting()
+	o, _ := srv.GetInvoiceEventBySeqNo(seqno)
+	var (
+		buyer dbmodel.INTF_INT_EINVOICE_BUYER
+		supp  dbmodel.INTF_INT_EINVOICE_SUPPLIER
+		items []dbmodel.INTF_INT_EINVOICE_LINE_ITEM
+	)
+
+	if o.EVENT_SEQ_NO != "" {
+		id := o.EVENT_SEQ_NO
+		buyer, _ = srv.GetInvoiceBuyer(id)
+		supp, _ = srv.GetInvoiceSupplier(id)
+		items, _ = srv.GetInvoiceLineItem(id)
+	} else {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	schemes := []string{"NRIC", "BRN", "ARMY"}
+
+	if slices.Contains(schemes, buyer.BUYER_REG_SCHEME_ID) {
+		tin := srv.GetTin(buyer.BUYER_REG_ID)
+		if tin == "" {
+			tin = utils.GetBuyerTin(buyer.BUYER_REG_ID, buyer.BUYER_REG_SCHEME_ID, c)
+			if tin != "" {
+				buyer.BUYER_TIN = tin
+				srv.InsertTin(tin, buyer.BUYER_REG_ID)
+			}
+		} else {
+			buyer.BUYER_TIN = tin
+		}
+	}
+
+	prepaid_payment_date := ""
+	prepaid_payment_time := ""
+	if o.PRE_PAYMENT_DATE != "" {
+		prepaid_payment_date = o.PRE_PAYMENT_DATE[:10]
+		prepaid_payment_time = o.PRE_PAYMENT_DATE[11:19]
+	}
+
+	xml := utils.GetXmlType(o.EINVOICE_TYPE_CODE, true)
+	tpl := pongo2.Must(pongo2.FromFile(xml))
+	ldoc := make([]string, 0)
+	// lx := make([]dbmodel.INTF_INT_EINVOICE_LINE_ITEM, 0)
+
+	// for _, v := range items {
+	//     if v.UNIT_PRICE > 0 {
+	//         lx = append(lx, v)
+	//     }
+	// }
+
+	// s, _ := tpl.Execute(pongo2.Context{
+	//     "issue_date":           o.EINVOICE_DATE[:10],
+	//     "issue_time":           o.EINVOICE_DATE[11:19],
+	//     "billing_date":         o.BILLING_DATE[:10],
+	//     "prepaid_payment_date": prepaid_payment_date,
+	//     "prepaid_payment_time": prepaid_payment_time,
+	//     "setting":              st,
+	//     "event":                o,
+	//     "buyer":                buyer,
+	//     "supp":                 supp,
+	//     "items":                lx,
+	// })
+	// ldoc = append(ldoc, utils.TrimXml(s))
+
+	n := 1
+	for idxRange := range gopart.Partition(len(items), 100) {
+		lx := items[idxRange.Low:idxRange.High]
+		s, _ := tpl.Execute(pongo2.Context{
+			"inv_code":             fmt.Sprintf("%s-%03d", o.EINVOICE_CODE, n),
+			"issue_date":           o.EINVOICE_DATE[:10],
+			"issue_time":           o.EINVOICE_DATE[11:19],
+			"billing_date":         o.BILLING_DATE[:10],
+			"prepaid_payment_date": prepaid_payment_date,
+			"prepaid_payment_time": prepaid_payment_time,
+			"setting":              st,
+			"event":                o,
+			"buyer":                buyer,
+			"supp":                 supp,
+			"items":                lx,
+		})
+		sxml := utils.GetSignature(s)
+		ldoc = append(ldoc, sxml)
+		n = n + 1
+	}
+
+	c.Set(fiber.HeaderContentType, fiber.MIMETextXML)
+	return c.SendString(ldoc[0])
+}
+
+/* // GetInvoiceSubmitMultiple
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200
+// @Router /invoice/submit/multiple [get]
+func GetInvoiceSubmitMultiple(c *fiber.Ctx) error {
+    st, _ := srv.GetInvoiceSetting()
+    o, _ := srv.GetInvoiceEvent()
+    var (
+        buyer dbmodel.INTF_INT_EINVOICE_BUYER
+        supp  dbmodel.INTF_INT_EINVOICE_SUPPLIER
+        items []dbmodel.INTF_INT_EINVOICE_LINE_ITEM
+    )
+
+    if o.EVENT_SEQ_NO != "" {
+        id := o.EVENT_SEQ_NO
+        buyer, _ = srv.GetInvoiceBuyer(id)
+        supp, _ = srv.GetInvoiceSupplier(id)
+        items, _ = srv.GetInvoiceLineItem(id)
+    } else {
+        return c.Status(fiber.StatusNoContent).SendString("")
+    }
+
+    schemes := []string{"NRIC", "BRN", "ARMY"}
+
+    if slices.Contains(schemes, buyer.BUYER_REG_SCHEME_ID) {
+        tin := srv.GetTin(buyer.BUYER_REG_ID)
+        if tin == "" {
+            tin = utils.GetBuyerTin(buyer.BUYER_REG_ID, buyer.BUYER_REG_SCHEME_ID, c)
+            if tin != "" {
+                buyer.BUYER_TIN = tin
+                srv.InsertTin(tin, buyer.BUYER_REG_ID)
+            }
+        } else {
+            buyer.BUYER_TIN = tin
+        }
+    }
+
+    prepaid_payment_date := ""
+    prepaid_payment_time := ""
+    if o.PRE_PAYMENT_DATE != "" {
+        prepaid_payment_date = o.PRE_PAYMENT_DATE[:10]
+        prepaid_payment_time = o.PRE_PAYMENT_DATE[11:19]
+    }
+
+    xml := utils.GetXmlType(o.EINVOICE_TYPE_CODE, false)
+    tpl := pongo2.Must(pongo2.FromFile(xml))
+    ldoc := make([]string, 0)
+    // lx := make([]dbmodel.INTF_INT_EINVOICE_LINE_ITEM, 0)
+
+    // for _, v := range items {
+    //     if v.UNIT_PRICE > 0 {
+    //         lx = append(lx, v)
+    //     }
+    // }
+
+    // s, _ := tpl.Execute(pongo2.Context{
+    //     "issue_date":           o.EINVOICE_DATE[:10],
+    //     "issue_time":           o.EINVOICE_DATE[11:19],
+    //     "billing_date":         o.BILLING_DATE[:10],
+    //     "prepaid_payment_date": prepaid_payment_date,
+    //     "prepaid_payment_time": prepaid_payment_time,
+    //     "setting":              st,
+    //     "event":                o,
+    //     "buyer":                buyer,
+    //     "supp":                 supp,
+    //     "items":                lx,
+    // })
+    // ldoc = append(ldoc, utils.TrimXml(s))
+
+    n := 1
+    for idxRange := range gopart.Partition(len(items), 100) {
+        lx := items[idxRange.Low:idxRange.High]
+        s, _ := tpl.Execute(pongo2.Context{
+            "inv_code":             fmt.Sprintf("%s-%03d", o.EINVOICE_CODE, n),
+            "issue_date":           o.EINVOICE_DATE[:10],
+            "issue_time":           o.EINVOICE_DATE[11:19],
+            "billing_date":         o.BILLING_DATE[:10],
+            "prepaid_payment_date": prepaid_payment_date,
+            "prepaid_payment_time": prepaid_payment_time,
+            "setting":              st,
+            "event":                o,
+            "buyer":                buyer,
+            "supp":                 supp,
+            "items":                lx,
+        })
+        ldoc = append(ldoc, utils.TrimXml(s))
+        n = n + 1
+    }
+
+    k := 1
+    subCount := 1
+    statusCode := fiber.StatusNoContent
+    lm := make([]fiber.Map, 0)
+    for jdxRange := range gopart.Partition(len(ldoc), 10) {
+        la := ldoc[jdxRange.Low:jdxRange.High]
+        ld := make([]model.Document, 0)
+
+        for _, data := range la {
+            document := utils.GetBase64(data)
+            documentHash := utils.GetSHA256(data)
+            id := fmt.Sprintf("%03d", k)
+            cnid := fmt.Sprintf("%03d", subCount)
+            codeNumber := fmt.Sprintf("%s_%s_%s_%s", o.EINVOICE_CODE, o.EVENT_SEQ_NO, id, cnid)
+            doc := model.Document{
+                Format:       "XML",
+                Document:     document,
+                DocumentHash: documentHash,
+                CodeNumber:   codeNumber,
+            }
+            ld = append(ld, doc)
+            k = k + 1
+        }
+
+        baseUrl := config.Config("API_BASE_URL")
+        url := fmt.Sprintf("https://%s/api/v1.0/documentsubmissions", baseUrl)
+        agent := fiber.Post(url)
+        agent.Set(fiber.HeaderAuthorization, utils.GetAuthHeader())
+        agent.ContentType(fiber.MIMEApplicationJSON)
+        mx := fiber.Map{
+            "documents": ld,
+        }
+        b, _ := json.Marshal(mx)
+        agent.Body(b)
+        statusCode, body, errs := agent.Bytes()
+        ld = nil
+        time.Sleep(200 * time.Millisecond)
+
+        if len(errs) > 0 {
+            continue
+        }
+
+        var md fiber.Map
+        err := json.Unmarshal(body, &md)
+        lm = append(lm, md)
+
+        if err != nil {
+            continue
+        }
+
+        if statusCode != fiber.StatusAccepted {
+            if statusCode == fiber.StatusUnprocessableEntity {
+                if md["error"] != nil {
+                    ex := md["error"].(string)
+                    srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, ex), nil)
+                }
+            } else {
+                if md["error"] != nil {
+                    merr := md["error"].(map[string]any)
+                    errms := ""
+                    if merr["details"] != nil {
+                        errdetls := merr["details"].([]any)
+                        if errdetls != nil {
+                            ls := make([]string, 0)
+                            for j := range errdetls {
+                                errdet := errdetls[j].(map[string]any)
+                                s := errdet["message"].(string)
+                                ls = append(ls, s)
+                            }
+
+                            errms = strings.Join(ls, "|")
+                            srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, errms), nil)
+                        }
+                    }
+                } else {
+                    srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d", statusCode), nil)
+                }
+            }
+        }
+
+        if md["submissionUid"] != nil {
+            srv.InvoiceSubmitted(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+        } else {
+            srv.InvoiceRejected(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+        }
+
+        subCount = subCount + 1
+    }
+
+    return c.Status(statusCode).JSON(lm)
+} */
+
+// GetInvoiceSubmit
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200
+// @Router /invoice/submit [get]
+func GetInvoiceSubmit(c *fiber.Ctx) error {
+	st, _ := srv.GetInvoiceSetting()
+	o, _ := srv.GetInvoiceEvent()
+	var (
+		buyer dbmodel.INTF_INT_EINVOICE_BUYER
+		supp  dbmodel.INTF_INT_EINVOICE_SUPPLIER
+		items []dbmodel.INTF_INT_EINVOICE_LINE_ITEM
+	)
+
+	if o.EVENT_SEQ_NO != "" {
+		id := o.EVENT_SEQ_NO
+		buyer, _ = srv.GetInvoiceBuyer(id)
+		supp, _ = srv.GetInvoiceSupplier(id)
+		items, _ = srv.GetInvoiceLineItem(id)
+	} else {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	schemes := []string{"NRIC", "BRN", "ARMY"}
+
+	if slices.Contains(schemes, buyer.BUYER_REG_SCHEME_ID) {
+		tin := srv.GetTin(buyer.BUYER_REG_ID)
+		if tin == "" {
+			tin = utils.GetBuyerTin(buyer.BUYER_REG_ID, buyer.BUYER_REG_SCHEME_ID, c)
+			if tin != "" {
+				buyer.BUYER_TIN = tin
+				srv.InsertTin(tin, buyer.BUYER_REG_ID)
+			}
+		} else {
+			buyer.BUYER_TIN = tin
+		}
+	}
+
+	prepaid_payment_date := ""
+	prepaid_payment_time := ""
+	if o.PRE_PAYMENT_DATE != "" {
+		prepaid_payment_date = o.PRE_PAYMENT_DATE[:10]
+		prepaid_payment_time = o.PRE_PAYMENT_DATE[11:19]
+	}
+
+	xml := utils.GetXmlType(o.EINVOICE_TYPE_CODE, false)
+	tpl := pongo2.Must(pongo2.FromFile(xml))
+	ldoc := make([]string, 0)
+	// lx := make([]dbmodel.INTF_INT_EINVOICE_LINE_ITEM, 0)
+
+	// for _, v := range items {
+	//     if v.UNIT_PRICE > 0 {
+	//         lx = append(lx, v)
+	//     }
+	// }
+
+	// s, _ := tpl.Execute(pongo2.Context{
+	//     "issue_date":           o.EINVOICE_DATE[:10],
+	//     "issue_time":           o.EINVOICE_DATE[11:19],
+	//     "billing_date":         o.BILLING_DATE[:10],
+	//     "prepaid_payment_date": prepaid_payment_date,
+	//     "prepaid_payment_time": prepaid_payment_time,
+	//     "setting":              st,
+	//     "event":                o,
+	//     "buyer":                buyer,
+	//     "supp":                 supp,
+	//     "items":                lx,
+	// })
+	// ldoc = append(ldoc, utils.TrimXml(s))
+
+	n := 1
+	for idxRange := range gopart.Partition(len(items), 100) {
+		lx := items[idxRange.Low:idxRange.High]
+		s, _ := tpl.Execute(pongo2.Context{
+			"inv_code":             fmt.Sprintf("%s-%s-%03d", o.EINVOICE_CODE, o.EVENT_SEQ_NO, n),
+			"issue_date":           o.EINVOICE_DATE[:10],
+			"issue_time":           o.EINVOICE_DATE[11:19],
+			"billing_date":         o.BILLING_DATE[:10],
+			"prepaid_payment_date": prepaid_payment_date,
+			"prepaid_payment_time": prepaid_payment_time,
+			"setting":              st,
+			"event":                o,
+			"buyer":                buyer,
+			"supp":                 supp,
+			"items":                lx,
+		})
+		ldoc = append(ldoc, utils.TrimXml(s))
+		n = n + 1
+	}
+
+	ld := make([]model.Document, 0)
+
+	for i, data := range ldoc {
+		document := utils.GetBase64(data)
+		documentHash := utils.GetSHA256(data)
+		id := fmt.Sprintf("%03d", i+1)
+		codeNumber := fmt.Sprintf("%s_%s_%s", o.EINVOICE_CODE, o.EVENT_SEQ_NO, id)
+		doc := model.Document{
+			Format:       "XML",
+			Document:     document,
+			DocumentHash: documentHash,
+			CodeNumber:   codeNumber,
+		}
+		ld = append(ld, doc)
+	}
+
+	baseUrl := config.Config("API_BASE_URL")
+	url := fmt.Sprintf("https://%s/api/v1.0/documentsubmissions", baseUrl)
+	agent := fiber.Post(url)
+	agent.Set(fiber.HeaderAuthorization, utils.GetAuthHeader())
+	agent.ContentType(fiber.MIMEApplicationJSON)
+	mx := fiber.Map{
+		"documents": ld,
+	}
+	b, _ := json.Marshal(mx)
+	agent.Body(b)
+	statusCode, body, errs := agent.Bytes()
+
+	if len(errs) > 0 {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"errs": errs,
+		})
+	}
+
+	var md fiber.Map
+	err := json.Unmarshal(body, &md)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"err": err,
+		})
+	}
+
+	if statusCode != fiber.StatusAccepted {
+		if statusCode == fiber.StatusUnprocessableEntity {
+			if md["error"] != nil {
+				ex := md["error"].(string)
+				srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, ex), nil)
+			}
+		} else {
+			if md["error"] != nil {
+				merr := md["error"].(map[string]any)
+				errms := ""
+				if merr["details"] != nil {
+					errdetls := merr["details"].([]any)
+					if errdetls != nil {
+						ls := make([]string, 0)
+						for j := range errdetls {
+							errdet := errdetls[j].(map[string]any)
+							s := errdet["message"].(string)
+							ls = append(ls, s)
+						}
+
+						errms = strings.Join(ls, "|")
+						srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, errms), nil)
+					}
+				}
+			} else {
+				srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d", statusCode), nil)
+			}
+		}
+
+		return c.Status(statusCode).JSON(md)
+	}
+
+	if md["submissionUid"] != nil {
+		// submissionUid := md["submissionUid"].(string)
+		srv.InvoiceSubmitted(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+	} else {
+		srv.InvoiceRejected(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+	}
+
+	return c.Status(statusCode).JSON(md)
+}
+
+// GetInvoiceSignSubmit
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200
+// @Router /invoice/sign/submit [get]
+func GetInvoiceSignSubmit(c *fiber.Ctx) error {
+	st, _ := srv.GetInvoiceSetting()
+	o, _ := srv.GetInvoiceEvent()
+	var (
+		buyer dbmodel.INTF_INT_EINVOICE_BUYER
+		supp  dbmodel.INTF_INT_EINVOICE_SUPPLIER
+		items []dbmodel.INTF_INT_EINVOICE_LINE_ITEM
+	)
+
+	if o.EVENT_SEQ_NO != "" {
+		id := o.EVENT_SEQ_NO
+		buyer, _ = srv.GetInvoiceBuyer(id)
+		supp, _ = srv.GetInvoiceSupplier(id)
+		items, _ = srv.GetInvoiceLineItem(id)
+	} else {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	schemes := []string{"NRIC", "BRN", "ARMY"}
+
+	if slices.Contains(schemes, buyer.BUYER_REG_SCHEME_ID) {
+		tin := srv.GetTin(buyer.BUYER_REG_ID)
+		if tin == "" {
+			tin = utils.GetBuyerTin(buyer.BUYER_REG_ID, buyer.BUYER_REG_SCHEME_ID, c)
+			if tin != "" {
+				buyer.BUYER_TIN = tin
+				srv.InsertTin(tin, buyer.BUYER_REG_ID)
+			}
+		} else {
+			buyer.BUYER_TIN = tin
+		}
+	}
+
+	prepaid_payment_date := ""
+	prepaid_payment_time := ""
+	if o.PRE_PAYMENT_DATE != "" {
+		prepaid_payment_date = o.PRE_PAYMENT_DATE[:10]
+		prepaid_payment_time = o.PRE_PAYMENT_DATE[11:19]
+	}
+
+	xml := utils.GetXmlType(o.EINVOICE_TYPE_CODE, true)
+	tpl := pongo2.Must(pongo2.FromFile(xml))
+	ldoc := make([]string, 0)
+	// lx := make([]dbmodel.INTF_INT_EINVOICE_LINE_ITEM, 0)
+
+	// for _, v := range items {
+	//     if v.UNIT_PRICE > 0 {
+	//         lx = append(lx, v)
+	//     }
+	// }
+
+	// s, _ := tpl.Execute(pongo2.Context{
+	//     "issue_date":           o.EINVOICE_DATE[:10],
+	//     "issue_time":           o.EINVOICE_DATE[11:19],
+	//     "billing_date":         o.BILLING_DATE[:10],
+	//     "prepaid_payment_date": prepaid_payment_date,
+	//     "prepaid_payment_time": prepaid_payment_time,
+	//     "setting":              st,
+	//     "event":                o,
+	//     "buyer":                buyer,
+	//     "supp":                 supp,
+	//     "items":                lx,
+	// })
+	// ldoc = append(ldoc, utils.TrimXml(s))
+
+	n := 1
+	for idxRange := range gopart.Partition(len(items), 100) {
+		lx := items[idxRange.Low:idxRange.High]
+		s, _ := tpl.Execute(pongo2.Context{
+			"inv_code":             fmt.Sprintf("%s-%s-%03d", o.EINVOICE_CODE, o.EVENT_SEQ_NO, n),
+			"issue_date":           o.EINVOICE_DATE[:10],
+			"issue_time":           o.EINVOICE_DATE[11:19],
+			"billing_date":         o.BILLING_DATE[:10],
+			"prepaid_payment_date": prepaid_payment_date,
+			"prepaid_payment_time": prepaid_payment_time,
+			"setting":              st,
+			"event":                o,
+			"buyer":                buyer,
+			"supp":                 supp,
+			"items":                lx,
+		})
+		sxml := utils.GetSignature(s)
+		ldoc = append(ldoc, sxml)
+		n = n + 1
+	}
+
+	ld := make([]model.Document, 0)
+
+	for i, data := range ldoc {
+		document := utils.GetBase64(data)
+		documentHash := utils.GetSHA256(data)
+		id := fmt.Sprintf("%03d", i+1)
+		codeNumber := fmt.Sprintf("%s_%s_%s", o.EINVOICE_CODE, o.EVENT_SEQ_NO, id)
+		doc := model.Document{
+			Format:       "XML",
+			Document:     document,
+			DocumentHash: documentHash,
+			CodeNumber:   codeNumber,
+		}
+		ld = append(ld, doc)
+	}
+
+	baseUrl := config.Config("API_BASE_URL")
+	url := fmt.Sprintf("https://%s/api/v1.0/documentsubmissions", baseUrl)
+	agent := fiber.Post(url)
+	agent.Set(fiber.HeaderAuthorization, utils.GetAuthHeader())
+	agent.ContentType(fiber.MIMEApplicationJSON)
+	mx := fiber.Map{
+		"documents": ld,
+	}
+	b, _ := json.Marshal(mx)
+	agent.Body(b)
+	statusCode, body, errs := agent.Bytes()
+
+	if len(errs) > 0 {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"errs": errs,
+		})
+	}
+
+	var md fiber.Map
+	err := json.Unmarshal(body, &md)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"err": err,
+		})
+	}
+
+	if statusCode != fiber.StatusAccepted {
+		if statusCode == fiber.StatusUnprocessableEntity {
+			if md["error"] != nil {
+				ex := md["error"].(string)
+				srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, ex), nil)
+			}
+		} else {
+			if md["error"] != nil {
+				merr := md["error"].(map[string]any)
+				errms := ""
+				if merr["details"] != nil {
+					errdetls := merr["details"].([]any)
+					if errdetls != nil {
+						ls := make([]string, 0)
+						for j := range errdetls {
+							errdet := errdetls[j].(map[string]any)
+							s := errdet["message"].(string)
+							ls = append(ls, s)
+						}
+
+						errms = strings.Join(ls, "|")
+						srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d - %s", statusCode, errms), nil)
+					}
+				}
+			} else {
+				srv.UpdateInvoiceEventRejected(o.EVENT_SEQ_NO, fmt.Sprintf("%d", statusCode), nil)
+			}
+		}
+
+		return c.Status(statusCode).JSON(md)
+	}
+
+	if md["submissionUid"] != nil {
+		// submissionUid := md["submissionUid"].(string)
+		srv.InvoiceSubmitted(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+	} else {
+		srv.InvoiceRejected(o.EVENT_SEQ_NO, o.EINVOICE_CODE, statusCode, md)
+	}
+
+	return c.Status(statusCode).JSON(md)
+}
+
+// GetInvoiceSubmittedDoc
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200
+// @Router /invoice/submit/doc [get]
+func GetInvoiceSubmittedDoc(c *fiber.Ctx) error {
+	o, _ := srv.GetInvoiceSubmittedDoc()
+	if o.DOCUMENT_UUID == "" {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	status, md := utils.GetDocumentStatus(o.DOCUMENT_UUID)
+	time.Sleep(200 * time.Millisecond)
+	if md == nil {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	if status != "Submitted" {
+		srv.SubmittedDocDetail(o.DOCUMENT_UUID, md, "1.0")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(md)
+}
+
+// GetInvoiceSignSubmittedDoc
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200
+// @Router /invoice/sign/submit/doc [get]
+func GetInvoiceSignSubmittedDoc(c *fiber.Ctx) error {
+	o, _ := srv.GetInvoiceSubmittedDoc()
+	if o.DOCUMENT_UUID == "" {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	status, md := utils.GetDocumentStatus(o.DOCUMENT_UUID)
+	time.Sleep(200 * time.Millisecond)
+	if md == nil {
+		return c.Status(fiber.StatusNoContent).SendString("")
+	}
+
+	if status != "Submitted" {
+		srv.SubmittedDocDetail(o.DOCUMENT_UUID, md, "1.1")
+	}
+
+	return c.Status(fiber.StatusOK).JSON(md)
+}
+
+// GetInvoiceEvent
+//
+// @Tags Invoice
+// @Produce json
+// @Success 200 {object} model.EventRp
+// @Router /invoice/events [get]
+func GetInvoiceEvent(c *fiber.Ctx) error {
+	st, _ := srv.GetInvoiceSetting()
+	o, _ := srv.GetInvoiceEvent()
+	if o.EVENT_SEQ_NO != "" {
+		id := o.EVENT_SEQ_NO
+		buyer, _ := srv.GetInvoiceBuyer(id)
+		supp, _ := srv.GetInvoiceSupplier(id)
+		items, _ := srv.GetInvoiceLineItem(id)
+		x := model.EventRp{
+			Setting: st,
+			Event:   o,
+			Buyer:   buyer,
+			Supp:    supp,
+			Items:   items,
+		}
+		return c.JSON(x)
+	}
+
+	return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+		"error": "notFound",
+	})
+}
+
+// UpdateInvoiceSubmittedDocQr
+//
+// @Tags Invoice
+// @Produce json
+// @Param        uuid   path      string  true  "Document UUID"
+// @Param        longid path      string  true  "Document LongId"
+// @Success 200
+// @Router /invoice/submit/doc/qr/{uuid}/{longid} [put]
+func UpdateInvoiceSubmittedDocQr(c *fiber.Ctx) error {
+	uuid := c.Params("uuid")
+	longId := c.Params("longid")
+	data, err := utils.GetQrBase64(uuid, longId)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"err": err,
+		})
+	}
+
+	srv.UpdateInvoiceSubmittedDocQr(uuid, data, nil)
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"status": "ok",
+	})
+}
+
+// GetInvoiceSubmittedDocQr
+//
+// @Tags Invoice
+// @Produce json
+// @Param        uuid   path      string  true  "Document UUID"
+// @Success 200
+// @Router /invoice/submit/doc/qr/{uuid} [get]
+func GetInvoiceSubmittedDocQr(c *fiber.Ctx) error {
+	uuid := c.Params("uuid")
+	data, err := srv.GetInvoiceSubmittedDocQr(uuid)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"err": err,
+		})
+	} else {
+		if data == nil {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error": "notFound",
+			})
+		}
+	}
+
+	c.Set(fiber.HeaderContentType, "image/png")
+	return c.Send(data)
+}

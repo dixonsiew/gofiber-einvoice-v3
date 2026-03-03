@@ -1,0 +1,30 @@
+{
+  "acceptedDocuments": [
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_5_0442576c-42d3-4b30-b17e-3d44524dc366",
+      "uuid": "AVMCH66AXH0ATSXRGT35S9QJ10"
+    },
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_1_28324e29-401c-4e44-91fb-8c4310b8f3ac",
+      "uuid": "BP85CPPM89EY41V0DT35S9QJ10"
+    },
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_0_0085a27e-2215-4b09-aa9b-741303cdda78",
+      "uuid": "0GT3XDQG4TWRQ14VCT35S9QJ10"
+    },
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_3_50936fad-b349-414a-8439-c70eba02f282",
+      "uuid": "666YRSQX8XYW7X35FT35S9QJ10"
+    },
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_2_3923802a-5d3f-46b3-8fcf-fc485cdfcb85",
+      "uuid": "EBYCP8R5SHPD9FSKET35S9QJ10"
+    },
+    {
+      "invoiceCodeNumber": "BL25-0000046_4926_4_c40acf3c-171f-45ca-9cfd-725daec9a11b",
+      "uuid": "HXY08BVRMGFH33MNFT35S9QJ10"
+    }
+  ],
+  "rejectedDocuments": [],
+  "submissionUid": "KFEJ9HRMCGSM17N1AT35S9QJ10"
+}
